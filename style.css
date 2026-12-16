@@ -208,7 +208,7 @@ kbd{font:600 .85em system-ui;position:absolute;left:-1%;top:2%;background:#13223
 .master{padding:.75em 1.35em;color:#efdaa5}
 
 /* Overlays */
-#overlay{position:absolute;inset:0;background:#020a1bc4;display:grid;place-items:center;z-index:10;animation:appears .17s ease-out;backdrop-filter:blur(5px);padding:var(--top) var(--right) var(--bottom) var(--left)}
+#overlay{position:absolute;inset:0;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);background:#020a1bc4;display:grid;place-items:center;z-index:10;animation:appears .17s ease-out;backdrop-filter:blur(5px);padding:var(--top) var(--right) var(--bottom) var(--left)}
 #dialog{min-width:0;max-width:100%;position:relative;border-radius:26px 6px;box-shadow:0 0 0 4px #2a1920,0 0 0 5px #c39855,inset 0 0 0 4px #172639,inset 0 0 0 5px #d9a45577,0 12px 80px #030b20;border:1px solid var(--gold);background:radial-gradient(ellipse at top,#224456,#102339 58%,#0d1c2f);font-size:clamp(15px,1.2vw,23px);width:31em;padding:2em;display:flex;gap:1.4em;flex-direction:column;align-items:stretch;max-height:calc(100dvh - var(--top) - var(--bottom) - 14px);overflow:auto;outline:0;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#cca866 #162435}
 #dialog h2{font-size:2.5em;flex:none}
 #dialog h2:after{content:'';display:block;margin:.28em auto 0;width:52%;height:1px;background:linear-gradient(90deg,transparent,#fce293,transparent)}
