@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#081626">
+<meta name="description" content="提一盏纸灯，守三场好梦。带白狐小满走过灯影渡、荷眠泽与雪烬天宫。原创中式梦境塔防。">
+<title>灯河夜谭 · 梦境塔防</title>
+<link rel="icon" href="assets/icon.png">
+<link rel="apple-touch-icon" href="assets/icon.png">
+<link rel="preload" href="assets/evening.webp" as="image">
+<link rel="preload" href="assets/ink.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="stage">
+  <section id="home" class="scene">
+    <div class="artwork"></div>
+    <canvas id="fireflies" aria-hidden="true"></canvas>
+    <div class="cover">
+      <header>
+        <span class="kicker"><i></i>梦 境 塔 防<i></i></span>
+        <h1 aria-label="灯河夜谭"><span>灯</span><span>河</span><span>夜</span><span>谭</span><em aria-hidden="true">守<br>梦</em></h1>
+        <p>提一盏纸灯　守三场好梦</p>
+      </header>
+      <button class="primary enter" data-do="journey"><i data-icon="lotus"></i>启程入梦<i data-icon="right"></i></button>
+      <div class="cover-links">
+        <button data-do="book"><i data-icon="book"></i>梦中图鉴</button>
+        <b></b>
+        <button data-do="help"><i data-icon="help"></i>玩法说明</button>
+      </div>
+    </div>
+  </section>
+  <section id="atlas" class="scene" hidden>
+    <div class="atlas-head"><button class="back" data-do="home"><i data-icon="back"></i>返回</button>
+      <h2>择一场梦</h2>
+    </div>
+    <div id="chapters"></div>
+    <div class="difficulty"><span>难度</span><div id="modes"></div><span id="mode-detail"></span></div>
+    <div class="atlas-foot">
+      <button class="text-button" data-do="book"><i data-icon="book"></i>梦中图鉴</button>
+      <button class="primary" data-do="play">进入梦境<i data-icon="right"></i></button>
+      <span id="stars-total"></span>
+    </div>
+  </section>
+  <section id="battle" class="scene" hidden>
+    <div id="field">
+      <canvas id="game" width="1280" height="720" aria-label="守灯战场"></canvas>
+      <div id="sites"></div>
+    </div>
+    <div id="hud">
+      <div class="stocks glass">
+        <span title="剩余灯芯"><i data-icon="heart"></i><b id="life">20</b></span>
+        <span title="灯钱"><i data-icon="coin"></i><b id="gold">0</b></span>
+        <button data-do="forecast" title="波次情报"><i data-icon="flag"></i><b id="wave">0/7</b></button>
+      </div>
+      <div class="level-banner" id="level"></div>
+      <div class="battle-controls">
+        <button class="round" data-do="book" aria-label="梦中图鉴"><i data-icon="book"></i></button>
+        <button class="round" data-do="speed" aria-label="切换速度"><b id="speed">1×</b></button>
+        <button class="round" data-do="pause" aria-label="暂停"><i data-icon="pause"></i></button>
+      </div>
+    </div>
+    <div id="boss" hidden><strong></strong><span><i></i></span><small></small></div>
+    <div id="bottom">
+      <div id="spells"></div>
+      <div id="message" aria-live="polite"></div>
+      <div id="dispatch"></div>
+    </div>
+    <div id="panel" hidden></div>
+    <div id="announce" role="status" hidden></div>
+    <div id="hint" hidden></div>
+  </section>
+  <div id="controls">
+    <button class="round" data-do="audio" aria-label="开关声音"><i data-icon="sound"></i></button>
+    <button class="round" data-do="settings" aria-label="设置"><i data-icon="gear"></i></button>
+    <button class="round" data-do="full" aria-label="全屏"><i data-icon="full"></i></button>
+  </div>
+  <div id="overlay" hidden><section id="dialog" role="dialog" aria-modal="true" aria-label="梦境" tabindex="-1"></section></div>
+  <div id="toast" aria-live="polite" hidden></div>
+</main>
+<noscript>请开启 JavaScript 来玩《灯河夜谭》。</noscript>
+<script src="src/lands.js"></script>
+<script src="src/book.js"></script>
+<script src="src/engine.js"></script>
+<script src="src/draw.js"></script>
+<script src="src/sound.js"></script>
+<script src="src/icons.js"></script>
+<script src="src/game.js"></script>
+</body>
+</html>
