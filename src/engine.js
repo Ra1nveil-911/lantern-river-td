@@ -35,6 +35,53 @@
       this.stats={kills:0,earned:0,cast:0,early:0,built:0};
       this.stars=0;
     }
+    snapshot(){
+      // Paths and enemy descriptions are shared static data. Store references by id.
+      const {level,mode,lives,gold,hero,timers,wave,phase,wait,t,count,stats,pending,zones}=this;
+      const units=this.units.map(({spec,path,...u})=>u);
+      const buildings=this.plots.map(p=>{
+        const a=p.tower;
+        return a&&{...a,guards:a.guards.map(({lock,...g})=>({...g,lock:lock?.hp>0?lock.id:null}))};
+      });
+      return {version:1,level,mode,lives,gold,hero,timers,wave,phase,wait,t,count,stats,
+        pending,zones,units,buildings};
+    }
+    static restore(save,emit){
+      try{
+        if(!save||save.version!==1||!Number.isInteger(save.level)||!Number.isInteger(save.mode)
+            ||!maps[save.level]||!difficulties[save.mode])return null;
+        const data=JSON.parse(JSON.stringify(save));
+        const g=new Game(data.level,data.mode,emit);
+        const validPoint=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y);
+        if(!['active','rest','ready'].includes(data.phase)
+            ||!Number.isInteger(data.wave)||data.wave<0||data.wave>g.waves.length
+            ||(data.wave===0)!==(data.phase==='ready')
+            ||!(data.lives>0&&data.lives<=20)||!Number.isFinite(data.gold)||data.gold<0
+            ||!Number.isFinite(data.t)||!Number.isFinite(data.wait)||!validPoint(data.hero)
+            ||!Array.isArray(data.timers)||data.timers.length!==2||!data.stats
+            ||!Array.isArray(data.buildings)||g.plots.length!==data.buildings.length
+            ||!Array.isArray(data.units)||!Array.isArray(data.zones)||!Array.isArray(data.pending))return null;
+        for(const u of data.units){
+          if(!validPoint(u)||!enemies[u.type]||!g.map.paths[u.lane]||!Number.isFinite(u.d))return null;
+          u.spec=enemies[u.type];
+          u.path=g.map.paths[u.lane];
+        }
+        for(const p of data.pending)if(!enemies[p.type]||!g.map.paths[p.lane]||!Number.isFinite(p.at))return null;
+        for(const p of g.plots){
+          const tower=data.buildings[p.id];
+          if(!tower)continue;
+          if(!towers[tower.type]?.reach[tower.rank]||!Array.isArray(tower.guards)
+              ||(tower.type===4&&!validPoint(tower.rally)))return null;
+          for(const unit of tower.guards){
+            unit.lock=data.units.find(e=>e.id===unit.lock)||null;
+          }
+          p.tower=tower;
+        }
+        for(const k of ['lives','gold','hero','timers','wave','phase','wait','t','count','stats',
+          'pending','zones','units'])g[k]=data[k];
+        return g;
+      }catch{return null;}
+    }
     get done(){return this.phase==='win'||this.phase==='loss';}
     get dispatch(){return !this.paused&&(this.phase==='ready'||this.phase==='rest');}
     get bonus(){return this.phase==='rest'?Math.ceil(this.wait*1.8):0;}
@@ -181,7 +228,8 @@
         this.gold+=money;
         this.stats.earned+=money;
         this.stats.kills++;
-        this.emit('kill',{x:u.x,y:u.y,type:u.type,boss:u.spec.boss,money});
+        this.emit('kill',{x:u.x,y:u.y,type:u.type,boss:u.spec.boss,money,
+          air:u.spec.air,dir:u.dir,scale:u.spec.scale*(u.small?.78:1)});
         if(u.type===5){
           this.spawn(0,u.lane,u.d-14,true);
           this.spawn(0,u.lane,u.d+5,true);

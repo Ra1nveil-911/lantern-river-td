@@ -35,6 +35,32 @@
     const el=$('#announce');el.textContent=label;el.hidden=false;
     clearTimeout(bannerTimer);bannerTimer=setTimeout(()=>el.hidden=true,1700);
   }
+  const slot=(i,j)=>'lantern-river.run.1.'+i+'.'+j;
+  let savedAt=-1,noSave=false;
+  function checkpoint(){
+    if(!game||game.done)return;
+    if(!game.wave&&!game.plots.some(p=>p.tower)){
+      discard(game.level,game.mode);
+      return;
+    }
+    const data=game.snapshot();
+    data.stamp=Date.now();
+    if(!store(slot(game.level,game.mode),data)&&!noSave){
+      noSave=true;notify('浏览器存储不可用，暂时无法续玩');
+    }
+    savedAt=game.t;
+  }
+  function discard(i,j){
+    try{localStorage.removeItem(slot(i,j));}catch{}
+  }
+  function lastRun(){
+    let recent=null;
+    for(let i=0;i<maps.length;i++)for(let j=0;j<difficulties.length;j++){
+      const data=read(slot(i,j),null);
+      if(data&&(!recent||data.stamp>recent.stamp)&&Game.restore(data))recent=data;
+    }
+    return recent;
+  }
   function settingsChanged(){
     stage.classList.toggle('reduced',!!prefs.reduced);
     ui.reduced=prefs.reduced;
@@ -49,6 +75,14 @@
     $('#announce').hidden=true;$('#toast').hidden=true;
     modal='';parent='';$('#overlay').hidden=true;
     if(id!=='battle'){game=null;painter=null;Chime.scene(0);}
+    if(id==='home'){
+      const recent=lastRun(),btn=$('#continue');
+      btn.hidden=!recent;
+      if(recent){
+        const m=maps[recent.level];
+        btn.innerHTML=icon('moon')+'续梦 · '+m.name+'　'+(recent.wave?'第 '+recent.wave+' 波':'备战');
+      }
+    }
     if(id==='atlas')drawAtlas();
     resize();
   }
@@ -67,7 +101,7 @@
     $('#battle').classList.remove('picking','selecting');
     lastPanel='';
   }
-  async function play(){
+  async function play(saved=null){
     if(loading)return;
     loading=true;
     const enter=$('#atlas [data-do=play]');
@@ -87,7 +121,9 @@
     speed=1;acc=0;previous=performance.now();deadAt=0;
     lastHud='';lastDispatch='';lastPanel='';
     ui={hover:null,chosen:null,skill:null,rally:null,inspect:null,pointer:null,reduced:prefs.reduced};
-    game=new Game(level,mode,onEvent);
+    game=(saved&&Game.restore(saved,onEvent))||new Game(level,mode,onEvent);
+    if(!saved)discard(level,mode);
+    savedAt=game.t;
     painter=new Paint.Painter($('#game'));
 
     $('#sites').innerHTML=game.plots.map(p=>'<button class="site" data-do="site" data-n="'+p.id+'" aria-label="建造点 '+(p.id+1)+'" style="left:'+p.x/12.8+'%;top:'+(p.y-12)/7.2+'%"></button>').join('');
@@ -96,7 +132,15 @@
     $('#speed').textContent='1×';
     $('#boss').hidden=true;
     blankSelection();show('battle');Chime.scene(level+1);
+    for(const p of game.plots){
+      if(p.tower){
+        const el=$('#sites [data-n="'+p.id+'"]');
+        el.classList.add('built');
+        el.setAttribute('aria-label',towers[p.tower.type].title[p.tower.rank]+' '+(p.id+1));
+      }
+    }
     painter.paint(game,ui);hud();
+    if(saved&&game.wave)openModal('pause');
   }
   function resize(){
     if(screen==='home'){
@@ -128,6 +172,7 @@
     if(kind==='win'||kind==='loss'){
       blankSelection();
       deadAt=performance.now();
+      discard(game.level,game.mode);
       if(kind==='win'){
         record['s'+mode+level]=Math.max(game.stars,score(level,mode));
         if(!store(key,record))notify('浏览器无法保存星级，本次记录仍然有效');
@@ -240,12 +285,12 @@
     }else if(Math.hypot(x-game.hero.x,y-game.hero.y+27)<32&&ui.chosen===null){
       selectSkill(2);return;
     }
-    blankSelection();hud();
+    blankSelection();hud();checkpoint();
   }
   function openModal(type,from=''){
     if(!modal)focusBack=document.activeElement;
     modal=type;parent=from;
-    if(game)game.paused=true;
+    if(game){game.paused=true;checkpoint();}
     $('#overlay').hidden=false;dialog.className=type;
     let title='',body='';
     const row=(...items)=>'<div class="row">'+items.join('')+'</div>';
@@ -279,6 +324,11 @@
         row(button('again',icon('retry')+'重试'),button('leave',icon('back')+'选关'))+
         row(button('settings',icon('gear')+'设置'),button('help',icon('help')+'玩法'))+
         row(button('full',icon('full')+'全屏'),button('book',icon('book')+'图鉴'))+'</div>';
+    }else if(type==='saved'){
+      const save=read(slot(level,mode),{});
+      title='此梦未完';
+      body='<p class="center">'+maps[level].name+'　'+difficulties[mode].name+'　'+(save.wave?'第 '+save.wave+' 波':'备战')+'</p>'+
+        '<p class="center">重新开始会替换这一局的进度。</p>'+row(button('fresh','重新开始'),button('load','继续守灯','primary'));
     }else if(type==='confirm'){
       title=from==='again'?'重新守灯？':'离开这场梦？';
       body='<p class="center">本局进度会清空，已获得的星级会保留。</p>'+row(button('pause','取消'),button(from==='again'?'retry':'atlas','确定','primary'));
@@ -327,11 +377,28 @@
     if(!['build','upgrade','wave','sell','site'].includes(name))Chime.play('tap');
     switch(name){
       case 'home':show('home');return;
-      case 'journey':case 'atlas':show('atlas');return;
+      case 'journey':case 'atlas':
+        if(game&&modal==='confirm')discard(game.level,game.mode);
+        show('atlas');return;
       case 'chapter':level=n;all('.chapter').forEach((b,i)=>b.setAttribute('aria-pressed',i===n));return;
       case 'mode':mode=n;drawAtlas();return;
-      case 'play':case 'retry':play();return;
-      case 'next':level=Math.min(2,level+1);play();return;
+      case 'continue':{
+        const data=lastRun();
+        if(!data){show('home');return;}
+        level=data.level;mode=data.mode;play(data);return;
+      }
+      case 'play':{
+        if(Game.restore(read(slot(level,mode),null)))openModal('saved');
+        else play();
+        return;
+      }
+      case 'load':play(read(slot(level,mode),null));return;
+      case 'fresh':case 'retry':play();return;
+      case 'next':
+        level=Math.min(2,game.level+1);
+        if(Game.restore(read(slot(level,mode),null))){show('atlas');openModal('saved');}
+        else play();
+        return;
       case 'close':case 'resume':closeModal();return;
       case 'pause':case 'forecast':openModal(name);return;
       case 'settings':case 'book':case 'help':openModal(name,modal);return;
@@ -366,7 +433,7 @@
       }
       case 'sell':game.sell(ui.chosen);blankSelection();break;
     }
-    if(game)hud();
+    if(game){hud();checkpoint();}
   }
   stage.addEventListener('click',e=>{
     const el=e.target.closest('button');
@@ -436,9 +503,12 @@
   document.addEventListener('fullscreenchange',()=>{
     $('#controls [data-do="full"]').innerHTML=icon(document.fullscreenElement?'exit':'full');resize();
   });
+  window.addEventListener('pagehide',checkpoint);
   document.addEventListener('visibilitychange',()=>{
     Chime.apply();previous=performance.now();
-    if(document.hidden&&game&&!game.done&&!modal&&game.wave)openModal('pause');
+    if(document.hidden&&game&&!game.done&&!modal){
+      if(game.wave)openModal('pause');else checkpoint();
+    }
   });
   function frame(now){
     const dt=Math.min(.19,Math.max(0,(now-previous)*.001));
@@ -449,7 +519,10 @@
           acc+=dt*speed;
           let iterations=0;
           while(acc>=step&&iterations++<18&&!game.done){game.tick();acc-=step;}
-          if(iterations){painter.paint(game,ui);hud();}
+          if(iterations){
+            painter.paint(game,ui);hud();
+            if(game.wave&&game.t-savedAt>=4)checkpoint();
+          }
         }else if(now-deadAt>560)openModal(game.phase);
       }else if(screen==='home'){
         homePen.clearRect(0,0,innerWidth,innerHeight);

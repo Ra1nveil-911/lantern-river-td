@@ -371,3 +371,16 @@ kbd{font:600 .85em system-ui;position:absolute;left:-1%;top:2%;background:#13223
  #bottom .start-wave{min-width:0}
  .selecting #announce{display:none}
 }
+
+#continue{font:clamp(14px,1.38 * var(--u),25px)/1.35 var(--serif);margin-top:1.28em;padding:.49em 1.1em;color:#ffe2a5;letter-spacing:.06em;background:#112a3ac9;border-radius:2em;border:1px solid #d0ad6380}
+#continue:not([hidden])+.cover-links{margin-top:.6em}
+@media(orientation:portrait){
+ .cover:has(#continue:not([hidden])){height:47%;bottom:1vh}
+ .cover:has(#continue:not([hidden])) .enter{margin-top:1.4vh}
+ #continue{margin-top:1.44vh}
+}
+@media(max-height:445px) and (orientation:landscape){
+ .cover:has(#continue:not([hidden])){transform:translateY(-48%)}
+ #continue{margin-top:1em;font-size:13px}
+ .cover:has(#continue:not([hidden])) .enter{margin-top:2vh}
+}

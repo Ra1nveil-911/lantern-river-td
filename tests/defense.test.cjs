@@ -113,3 +113,20 @@ test('a broken gourd splits once and its children pay the smaller bounty',()=>{
  for(const e of children){assert.equal(e.lane,1);g.hit(e,900);}
  assert.equal(g.stats.earned,u.spec.gold+4);
 });
+test('resume restores cooldowns, pending enemies, slow zones and guards without changing combat',()=>{
+ const first=new Game(1);
+ first.build(0,4);first.build(1,3);first.build(2,2);
+ first.start();
+ for(let i=0;i<93;i++)first.tick();
+ first.cast(0,156,175);first.cast(2,878,246);
+ first.paused=true;
+ const data=JSON.stringify(first.snapshot());
+ assert.ok(data.length<24000);
+ const clone=Game.restore(JSON.parse(data));
+ assert.ok(clone);
+ first.paused=false;
+ for(let i=0;i<1200;i++){first.tick();clone.tick();}
+ assert.deepEqual(first.snapshot(),clone.snapshot());
+ assert.equal(Game.restore({version:1,mode:1,level:0}),null);
+ assert.equal(Game.restore({...clone.snapshot(),phase:'loss'}),null);
+});
