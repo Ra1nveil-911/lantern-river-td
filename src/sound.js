@@ -54,7 +54,7 @@
     while(next<ctx.currentTime+.34){
       const bar=Math.floor(beat/16)%4,t=beat%16,delay=next-ctx.currentTime;
       const p=score[(bar+mode)%4][t];
-      const pitch=n=>220*Math.pow(2,(n+[0,2,5,-3][mode])/12);
+      const pitch=n=>220*Math.pow(2,(n+[0,2,5,-3,7,-5,3,-2,5][mode])/12);
       if(p||t===0){
         const f=pitch(p);
         pluck(f,.049,delay,music);
@@ -74,7 +74,8 @@
     const t=ctx.currentTime;
     if(limits[key]&&t<limits[key])return;
     limits[key]=t+(key==='hit'?.14:key==='kill'?.2:.068);
-    if(key==='hit')note(415,147,.13,.05,'triangle');
+    if(key==='device'||key==='art') [392,588,784,1176].forEach((p,i)=>pluck(p,.102,i*.078,effects));
+    else if(key==='hit')note(415,147,.13,.05,'triangle');
     else if(key==='kill')note(880,1480,.18,.041);
     else if(key==='wave'||key==='boss'||key==='roar'){
       note(147,51,.78,.39);note(184,61,.69,.21,'sine',.18);

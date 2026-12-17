@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#081626">
-<meta name="description" content="提一盏纸灯，守三场好梦。带白狐小满走过灯影渡、荷眠泽与雪烬天宫。原创中式梦境塔防。">
+<meta name="description" content="四位守梦人，八座山河城。踏过圆环沙城与星海，守住归家的灯。">
 <title>灯河夜谭 · 梦境塔防</title>
 <meta property="og:type" content="website">
 <meta property="og:title" content="灯河夜谭 · 梦境塔防">
-<meta property="og:description" content="提一盏纸灯，守三场好梦。在灯影渡、荷眠泽和雪烬天宫，陪白狐小满守到天亮。">
+<meta property="og:description" content="提一盏纸灯，守八场好梦。从灯影渡到星河归墟，四位守梦人等你同行。">
 <meta property="og:url" content="https://ra1nveil-911.github.io/lantern-river-td/">
 <meta property="og:image" content="https://ra1nveil-911.github.io/lantern-river-td/preview.jpg">
 <meta property="og:image:width" content="1200">
@@ -17,8 +17,8 @@
 <link rel="icon" href="assets/icon.png">
 <link rel="apple-touch-icon" href="assets/icon.png">
 <link rel="preload" href="assets/evening.webp" as="image">
-<link rel="preload" href="assets/ink.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css">
+<link rel="preload" href="assets/ink.woff2?v=8a" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css?v=8a">
 </head>
 <body>
 <main id="stage">
@@ -29,7 +29,7 @@
       <header>
         <span class="kicker"><i></i>梦 境 塔 防<i></i></span>
         <h1 aria-label="灯河夜谭"><span>灯</span><span>河</span><span>夜</span><span>谭</span><em aria-hidden="true">守<br>梦</em></h1>
-        <p>提一盏纸灯　守三场好梦</p>
+        <p>提一盏纸灯　守八场好梦</p>
       </header>
       <button class="primary enter" data-do="journey"><i data-icon="lotus"></i>启程入梦<i data-icon="right"></i></button>
       <button id="continue" data-do="continue" hidden></button>
@@ -41,15 +41,21 @@
     </div>
   </section>
   <section id="atlas" class="scene" hidden>
-    <div class="atlas-head"><button class="back" data-do="home"><i data-icon="back"></i>返回</button>
-      <h2>择一场梦</h2>
+    <div class="atlas-head">
+      <button class="back" data-do="home"><i data-icon="back"></i>返回</button>
+      <h2>灯河山海图</h2>
+      <button id="stars-total" data-do="collection" aria-label="查看星级与梦印册"></button>
     </div>
-    <div id="chapters"></div>
-    <div class="difficulty"><span>难度</span><div id="modes"></div><span id="mode-detail"></span></div>
-    <div class="atlas-foot">
-      <button class="text-button" data-do="book"><i data-icon="book"></i>梦中图鉴</button>
-      <button class="primary" data-do="play">进入梦境<i data-icon="right"></i></button>
-      <span id="stars-total"></span>
+    <div id="atlas-layout">
+      <div id="chapters" aria-label="八境路线图"></div>
+      <section id="expedition">
+        <div id="place"></div>
+        <div class="heroes-head"><h3>选择守梦人</h3><button data-do="guide" class="text-button"><i data-icon="book"></i>图鉴</button></div>
+        <div id="heroes"></div>
+        <div id="hero-note"></div>
+        <div id="modes"></div>
+        <button class="primary" data-do="play">进入梦境<i data-icon="right"></i></button>
+      </section>
     </div>
   </section>
   <section id="battle" class="scene" hidden>
@@ -89,12 +95,12 @@
   <div id="toast" aria-live="polite" hidden></div>
 </main>
 <noscript>请开启 JavaScript 来玩《灯河夜谭》。</noscript>
-<script src="src/lands.js"></script>
-<script src="src/book.js"></script>
-<script src="src/engine.js"></script>
-<script src="src/draw.js"></script>
-<script src="src/sound.js"></script>
-<script src="src/icons.js"></script>
-<script src="src/game.js"></script>
+<script src="src/lands.js?v=8a"></script>
+<script src="src/book.js?v=8a"></script>
+<script src="src/engine.js?v=8a"></script>
+<script src="src/draw.js?v=8a"></script>
+<script src="src/sound.js?v=8a"></script>
+<script src="src/icons.js?v=8a"></script>
+<script src="src/game.js?v=8a"></script>
 </body>
 </html>

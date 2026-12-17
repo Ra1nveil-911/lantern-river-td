@@ -1,7 +1,7 @@
 (function(){
   'use strict';
   const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
-  const {maps}=Lands,{towers,enemies,skills,difficulties}=Book,{Game,step}=Lantern;
+  const {maps}=Lands,{towers,enemies,skills,difficulties,heroes,devices,trials}=Book,{Game,step}=Lantern;
   const key='lantern-river.records.v1',prefKey='lantern-river.settings.v1';
   function read(k,fallback){
     try{return JSON.parse(localStorage.getItem(k))??fallback;}catch{return fallback;}
@@ -9,7 +9,9 @@
   const safeMode=n=>Number.isInteger(n)&&n>=0&&n<3;
   const prefs={audio:true,music:true,effects:true,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,...read(prefKey,{})};
   const record=read(key,{});
-  let mode=safeMode(record.mode)?record.mode:1,level=safeMode(record.level)?record.level:0;
+  let mode=safeMode(record.mode)?record.mode:1,level=Number.isInteger(record.level)&&maps[record.level]?record.level:0;
+  let chosenHero=Number.isInteger(record.hero)&&heroes[record.hero]?record.hero:0;
+  const heroPic=n=>'<span class="portrait" style="--hero-x:'+(n*100/3)+'%"></span>';
   let screen='home',game=null,painter=null,modal='',parent='',speed=1,loading=false;
   let previous=performance.now(),acc=0,notifyTimer,bannerTimer,deadAt=0;
   let ui={},bookTab=0,lastPanel='',lastHud='',lastDispatch='',focusBack=null;
@@ -22,6 +24,7 @@
   }
   function coin(n){return '<span class="price">'+icon('coin')+n+'</span>';}
   function charIcon(n){
+    if(n>=10)return '<span class="face fiend" style="--col:0%;--row:'+((n-10)*100/9)+'%"></span>';
     return '<span class="face" style="--col:0%;--row:'+(n*100/11)+'%"></span>';
   }
   function towerIcon(n,r=0){
@@ -86,14 +89,54 @@
     if(id==='atlas')drawAtlas();
     resize();
   }
+  function trialNote(g=null,index=level){
+    const trial=trials[index],earned=!!record['seal'+index];
+    const clear=g?.sealed,met=g&&trial.met(g);
+    const state=clear?'获得梦印':g?.done?'挑战':met?'守住即可获印':'梦印挑战';
+    return '<div class="trial'+((g?met:earned)?' earned':'')+'"><i>'+trial.seal+'</i><div><strong>'+
+      (!g&&earned?'已收藏':state)+' · '+trial.name+'</strong><p>'+trial.about+'</p></div></div>';
+  }
   function drawAtlas(){
     $('#chapters').innerHTML=maps.map((m,i)=>
-      '<button class="chapter" aria-pressed="'+(i===level)+'" data-do="chapter" data-n="'+i+'" style="--map:url(assets/'+m.bg+'.webp)">'+
-      '<span class="seal">'+m.numeral+'</span><span class="selected">'+icon('check')+'</span>'+
-      '<b>'+m.name+'</b><span class="sub">'+m.subtitle+'</span><span class="summary">'+m.trait+'　'+Book.script[i].length+' 波</span>'+stars(score(i,mode))+'</button>').join('');
-    $('#modes').innerHTML=difficulties.map((d,i)=>'<button data-do="mode" data-n="'+i+'" aria-pressed="'+(mode===i)+'">'+d.name+'</button>').join('');
-    $('#mode-detail').textContent=difficulties[mode].about;
-    $('#stars-total').innerHTML=icon('star')+maps.reduce((v,m,i)=>v+score(i,mode),0)+' / 9';
+      '<button aria-label="第 '+(i+1)+' 关 '+m.name+'" class="landmark" data-do="chapter" data-n="'+i+'" style="left:'+m.pin[0]/12.8+'%;top:'+m.pin[1]/7.68+'%"><span class="pin">'+(i+1)+(record['seal'+i]?'<i class="stamp" aria-hidden="true">'+trials[i].seal+'</i>':'')+'</span><span class="place-name">'+m.name+'</span><span class="pin-stars">'+stars(score(i,mode))+'</span></button>').join('');
+    $('#heroes').innerHTML=heroes.map((h,i)=>'<button class="companion" title="'+h.animal+' · '+h.role+'" data-do="hero" data-n="'+i+'">'+heroPic(i)+'<span>'+h.name+'</span></button>').join('');
+    $('#modes').innerHTML=difficulties.map((d,i)=>'<button data-do="mode" title="'+d.about+'" data-n="'+i+'" aria-pressed="'+(mode===i)+'">'+d.name+'</button>').join('');
+    $('#stars-total').innerHTML=icon('star')+maps.reduce((v,m,i)=>v+score(i,mode),0)+' / '+(maps.length*3)+icon('right');
+    updateJourney();
+  }
+  function updateJourney(){
+    const m=maps[level],hero=heroes[chosenHero],device=devices[level];
+    all('.landmark').forEach((el,i)=>el.setAttribute('aria-pressed',String(i===level)));
+    all('.companion').forEach((el,i)=>el.setAttribute('aria-pressed',String(i===chosenHero)));
+    $('#place').innerHTML='<div class="location-heading"><span>第 '+(level+1)+' 关</span><h3>'+m.name+'</h3>'+stars(score(level,mode))+'<button class="scout" data-do="scout">'+icon('trail')+'探路</button></div>'+
+      '<div class="chapter-stats">'+m.trait+'　'+Book.script[level].length+' 波　首领 · '+m.boss+'</div>'+
+      '<p class="location-hint">'+(device?'<strong>'+device.name+'</strong> '+device.about:m.hint)+'</p>';
+    $('#hero-note').innerHTML='<span style="color:'+hero.color+'">'+hero.animal+' · '+hero.role+'</span><p><strong>'+hero.art+'</strong> '+hero.ability+'</p>';
+  }
+  function scoutingChart(){
+    const m=maps[level],lanes=m.paths,boss=enemies.findIndex(s=>s.name===m.boss);
+    const order=lanes.map((lane,id)=>({id,y:lane.points[0][1]})).sort((a,b)=>a.y-b.y);
+    const names=level===4?['西门 · 顺时针','东门 · 逆时针']:[[],['渡口'],['上路','下路'],['上路','中路','下路']][lanes.length];
+    const tracks=order.map(({id},i)=>'<button data-do="lane" data-n="'+id+'">'+names[i]+'</button>').join('');
+    return '<div class="scout-body"><div class="route-map"><canvas width="1280" height="720" aria-label="'+m.trait+'"></canvas></div>'+
+      '<div class="recon"><div class="tracks">'+tracks+'</div><p>'+m.hint+'</p>'+
+      '<div class="boss-intro">'+charIcon(boss)+'<div><strong>首领 · '+m.boss+'</strong><p>'+enemies[boss].about+'</p></div></div>'+
+      '<p class="scout-cost">'+coin(m.gold+difficulties[mode].gold)+' 起始灯钱　'+Book.script[level].length+' 波　'+m.sites.length+' 处塔位</p>'+
+      trialNote()+button('play','进入梦境'+icon('right'),'primary')+'</div></div>';
+  }
+  let scoutLane=0,scoutStart=0;
+  function revealLane(n){
+    scoutLane=n;scoutStart=performance.now();
+    const el=$('.route-map');
+    el.style.backgroundImage='url(assets/'+maps[level].bg+'.webp)';
+    all('[data-do=lane]').forEach(b=>b.setAttribute('aria-pressed',String(n===Number(b.dataset.n))));
+    Paint.route(el.querySelector('canvas'),maps[level],n,0,prefs.reduced);
+  }
+  function renderSkills(){
+    const h=heroes[game.hero.kind],dev=devices[level];
+    const menu=[...skills.slice(0,2),{name:h.name,color:h.color,about:'调动'+h.name+'到指定道路'},
+      {name:h.art,color:h.color,about:h.ability},...(dev?[dev]:[])];
+    $('#spells').innerHTML=menu.map((s,i)=>'<button class="spell" style="--spell:'+s.color+'" data-do="'+(i===3?'art':i===4?'device':'skill')+'" data-n="'+i+'" aria-label="'+s.name+'" title="'+s.about+'"><span class="orb">'+(i===2?heroPic(game.hero.kind):icon(i===3?h.icon:i===4?dev.icon:i?'ice':'fire'))+'<b></b></span><span class="tag">'+s.name+'</span><kbd>'+['Q','W','E','R','T'][i]+'</kbd></button>').join('');
   }
   function blankSelection(){
     ui.chosen=null;ui.skill=null;ui.rally=null;ui.preview=null;ui.inspect=null;ui.pointer=null;
@@ -116,18 +159,20 @@
     }finally{
       clearTimeout(n);loading=false;enter.disabled=false;enter.innerHTML='进入梦境'+icon('right');
     }
+    if(saved)chosenHero=saved.hero?.kind??0;
+    record.hero=chosenHero;
     record.level=level;record.mode=mode;
     store(key,record);
     speed=1;acc=0;previous=performance.now();deadAt=0;
     lastHud='';lastDispatch='';lastPanel='';
     ui={hover:null,chosen:null,skill:null,rally:null,inspect:null,pointer:null,reduced:prefs.reduced};
-    game=(saved&&Game.restore(saved,onEvent))||new Game(level,mode,onEvent);
+    game=(saved&&Game.restore(saved,onEvent))||new Game(level,mode,onEvent,chosenHero);
     if(!saved)discard(level,mode);
     savedAt=game.t;
     painter=new Paint.Painter($('#game'));
 
     $('#sites').innerHTML=game.plots.map(p=>'<button class="site" data-do="site" data-n="'+p.id+'" aria-label="建造点 '+(p.id+1)+'" style="left:'+p.x/12.8+'%;top:'+(p.y-12)/7.2+'%"></button>').join('');
-    $('#spells').innerHTML=skills.map((s,i)=>'<button class="spell" style="--spell:'+s.color+'" data-do="skill" data-n="'+i+'" aria-label="'+s.name+'" title="'+s.about+'"><span class="orb">'+(i===2?'<img src="assets/icon.png" alt="">':icon(i?'ice':'fire'))+'<b></b></span><span class="tag">'+s.name+'</span><kbd>'+['Q','W','E'][i]+'</kbd></button>').join('');
+    renderSkills();
     $('#level').innerHTML='<span>'+game.map.name+'</span><small>'+difficulties[mode].name+'</small>';
     $('#speed').textContent='1×';
     $('#boss').hidden=true;
@@ -163,17 +208,24 @@
   function onEvent(kind,data){
     if(!painter)return;
     painter.event(kind,data);
+    if(kind==='rewind')return;
     if(kind==='shot'||kind==='melee')Chime.play('hit');
     else if(!['poof','rally','angry','heal'].includes(kind))Chime.play(kind);
     if(kind==='rest')announce('此波守住了　灯钱 +'+data.income);
     if(kind==='wave')announce((data.last?'终波来袭':'第 '+data.n+' 波')+(data.bonus?'　提前迎敌 +'+data.bonus:''));
     if(kind==='boss')announce(data.spec.name+' 现身');
-    if(kind==='angry')announce('食月兽吞月，脚步加快了');
+    if(kind==='angry')announce(data.spec.name+' 进入狂暴');
+    if(kind==='art')announce(heroes[game.hero.kind].name+' · '+heroes[game.hero.kind].art);
+    if(kind==='device'){
+      const trial=trials[level];
+      announce(data.name+([4,5,6].includes(level)&&trial.met(game)?' · '+trial.name+'达成，守住即可获印':' · 机关启动'));
+    }
     if(kind==='win'||kind==='loss'){
       blankSelection();
       deadAt=performance.now();
       discard(game.level,game.mode);
       if(kind==='win'){
+        if(game.sealed)record['seal'+level]=true;
         record['s'+mode+level]=Math.max(game.stars,score(level,mode));
         if(!store(key,record))notify('浏览器无法保存星级，本次记录仍然有效');
       }
@@ -186,21 +238,23 @@
   }
   function hud(){
     const g=game,phase=g.phase;
-    const key=[g.lives,g.gold,g.wave,phase,ui.skill,ui.chosen,ui.rally,Math.ceil(g.timers[0]),Math.ceil(g.timers[1])].join(',');
+    const key=[g.lives,g.gold,g.wave,phase,ui.skill,ui.chosen,ui.rally,Math.ceil(g.timers[0]),Math.ceil(g.timers[1]),Math.ceil(g.hero.skill),Math.ceil(g.hero.device),Math.ceil(g.hero.rapid),Math.ceil(g.hero.boost)].join(',');
     if(lastHud!==key){
       lastHud=key;
       $('#life').textContent=g.lives;$('#gold').textContent=g.gold;
       $('#wave').textContent=g.wave+'/'+g.waves.length;
       all('.spell').forEach((el,i)=>{
-        const pending=i<2&&(!g.wave||g.timers[i]>0);
+        const timer=[g.timers[0],g.timers[1],0,g.hero.skill,g.hero.device][i];
+        const pending=i!==2&&(!g.wave||timer>0);
+        el.classList.toggle('buffed',!!(i===3&&g.hero.rapid>0||i===4&&g.hero.boost>0));
         el.classList.toggle('cooling',!!pending);
         el.classList.toggle('aimed',ui.skill===i);
         el.setAttribute('aria-pressed',String(ui.skill===i));
-        el.querySelector('b').textContent=g.timers[i]>0?Math.ceil(g.timers[i]):'';
+        el.querySelector('b').textContent=timer>0?Math.ceil(timer):'';
       });
       const m=$('#message');
       if(ui.skill!==null||ui.rally!==null){
-        const action=ui.rally!==null?'选择范围内的驻守点':ui.skill===2?'点道路，调动小满':'点战场，释放'+skills[ui.skill].name;
+        const action=ui.rally!==null?'选择范围内的驻守点':ui.skill===2?'点道路，调动'+heroes[g.hero.kind].name:'点战场，释放'+skills[ui.skill].name;
         m.innerHTML='<span>'+action+'</span>'+button('cancel','取消','cancel');
       }else if(phase==='ready')m.innerHTML=g.plots.some(p=>p.tower)?g.map.hint:'点 <strong>＋</strong> 建塔，再迎敌';
       else if(phase==='rest')m.innerHTML='提前迎敌可多得灯钱';
@@ -212,7 +266,14 @@
       lastDispatch=k;
       if(g.dispatch){
         const label=phase==='ready'?'开始迎敌':'迎敌 '+Math.ceil(g.wait)+'秒';
-        dispatch.innerHTML=button('wave',icon('play')+label+(g.bonus?coin('+'+g.bonus):''),'primary start-wave');
+        const existing=dispatch.querySelector('[data-do="wave"]');
+        if(!existing){
+          dispatch.innerHTML=button('wave',icon('play')+'<span>'+label+'</span>'+(g.bonus?coin('+'+g.bonus):''),'primary start-wave');
+        }else{
+          existing.querySelector('span').textContent=label;
+          const price=existing.querySelector('.price');
+          if(price)price.lastChild.textContent='+'+g.bonus;
+        }
       }else if(phase==='active'){
         dispatch.innerHTML=button('forecast',icon('flag')+'<span id="remaining"></span>','countdown glass');
       }else dispatch.replaceChildren();
@@ -282,7 +343,7 @@
       if(!game.rally(ui.rally,x,y)){notify('请点金圈内的道路');return;}
     }else if(ui.skill!==null){
       if(!game.cast(ui.skill,x,y)){notify('请点道路附近');return;}
-    }else if(Math.hypot(x-game.hero.x,y-game.hero.y+27)<32&&ui.chosen===null){
+    }else if(Math.hypot(x-game.hero.x+(painter.vertical?27:0),y-game.hero.y+(painter.vertical?0:27))<32&&ui.chosen===null){
       selectSkill(2);return;
     }
     blankSelection();hud();checkpoint();
@@ -302,21 +363,31 @@
       const items=[
         ['建塔','点路旁的加号，用灯钱建塔。开战前卖塔全额返还。再点塔可以升级，三阶选择一种专长。'],
         ['守灯','敌人沿锦鲤引出的路前进。挡住它们，别让灯芯熄灭。首领一旦抵达，整关失败。'],
-        ['施法','点星落、霜月或小满，再点战场。小满会自动攻击，也能随时调动。醒狮祠可另选驻守点。'],
-        ['摘星','每关留下 18 点灯芯得三星，11 点得两星。提前迎敌能多得灯钱。点波次旗查看来敌。']
+        ['施法','点星落、霜月或英雄头像，再点目标。英雄会自动攻击。第四个按钮放绝技，第五个启动关卡机关。'],
+        ['摘星','每关留下 18 点灯芯得三星，11 点得两星。提前迎敌能多得灯钱。点波次旗查看来敌和本关的梦印挑战。']
       ];
       body='<div class="rules">'+items.map(([h,b],i)=>'<p><strong>'+h+'</strong>'+b+'</p>').join('')+'</div>'+
-        '<p class="keytip">空格 暂停　F 加速　N 迎敌　Q / W / E 施法　Esc 返回</p>';
+        '<p class="keytip">空格 暂停　F 加速　N 迎敌　Q / W 法术　E 调动　R 绝技　T 机关　Esc 返回</p>';
     }else if(type==='book'){
       title='梦中图鉴';
-      const sections=['灯塔','夜魇','灵术'];
+      const sections=['灯塔','夜魇','灵术','英雄'];
       body='<div class="tabs">'+sections.map((s,i)=>button('tab',s,bookTab===i?'active':'',i)).join('')+'</div>';
-      const list=[towers,enemies,skills][bookTab];
+      const list=[towers,enemies,[...skills.slice(0,2),...devices.filter(Boolean)],heroes][bookTab];
       body+='<div class="index-list">'+list.map((s,i)=>{
-        const img=bookTab===0?towerIcon(i,1):bookTab===1?charIcon(i):i===2?charIcon(11):'<span class="sigil">'+icon(i===0?'fire':'ice')+'</span>';
-        const tag=bookTab===0?s.role:bookTab===1?s.boss?'首领':s.air?'飞行':'地面':s.cd?s.cd+' 秒':'白狐';
-        return '<article>'+img+'<div><h3>'+s.name+'<small>'+tag+'</small></h3><p>'+s.about+'</p></div></article>';
+        const img=bookTab===0?towerIcon(i,1):bookTab===1?charIcon(i):bookTab===3?heroPic(i):'<span class="sigil">'+icon(s.icon||(i===0?'fire':'ice'))+'</span>';
+        const tag=bookTab===0?s.role:bookTab===1?s.boss?'首领':s.air?'飞行':'地面':bookTab===3?s.animal:s.cd+' 秒';
+        return '<article>'+img+'<div><h3>'+s.name+'<small>'+tag+'</small></h3><p>'+s.about+(bookTab===3?' '+s.art+'（'+s.skillCd+' 秒）'+s.ability:'')+'</p></div></article>';
       }).join('')+'</div>';
+    }else if(type==='collection'){
+      const count=trials.filter((_,i)=>record['seal'+i]).length;
+      title='梦印册';
+      body='<p class="center">已收集 '+count+' / 8 枚　·　'+difficulties[mode].name+'星级</p>'+
+        '<div class="seal-list">'+maps.map((m,i)=>'<button data-do="visit" data-n="'+i+'"><span class="seal-head">'+m.name+stars(score(i,mode))+'</span>'+
+          trialNote(null,i)+'</button>').join('')+'</div>'+
+        '<p class="center">'+(count===8?'八方灯火已齐，今夜好梦。':'任意难度下完成挑战并通关即可获印。点选梦印前往该关。')+'</p>';
+    }else if(type==='scout'){
+      title=maps[level].name+' · 探路';
+      body=scoutingChart();
     }else if(type==='pause'){
       title='暂停守夜';
       body='<p class="center">'+game.map.name+'　'+difficulties[mode].name+'　'+game.wave+' / '+game.waves.length+' 波</p>'+
@@ -328,7 +399,7 @@
       const save=read(slot(level,mode),{});
       title='此梦未完';
       body='<p class="center">'+maps[level].name+'　'+difficulties[mode].name+'　'+(save.wave?'第 '+save.wave+' 波':'备战')+'</p>'+
-        '<p class="center">重新开始会替换这一局的进度。</p>'+row(button('fresh','重新开始'),button('load','继续守灯','primary'));
+        '<p class="center">存档英雄为'+(heroes[save.hero?.kind]||heroes[0]).name+'。重新开始会替换这一局的进度。</p>'+row(button('fresh','重新开始'),button('load','继续守灯','primary'));
     }else if(type==='confirm'){
       title=from==='again'?'重新守灯？':'离开这场梦？';
       body='<p class="center">本局进度会清空，已获得的星级会保留。</p>'+row(button('pause','取消'),button(from==='again'?'retry':'atlas','确定','primary'));
@@ -340,17 +411,18 @@
         body+='<h3 class="subhead">第 '+(j+1)+' 波'+(j===game.waves.length-1?' · 首领来袭':'')+'</h3>'+
         '<div class="upcoming">'+game.forecast(j).map(({id,n})=>'<div>'+charIcon(id)+'<span>'+enemies[id].name+' ×'+n+'</span></div>').join('')+'</div>';
       }
-      body+='<p class="center">'+game.map.hint+'</p>'+row(button('book',icon('book')+'查看图鉴'));
+      body+='<p class="center">'+game.map.hint+'</p>'+trialNote(game)+row(button('book',icon('book')+'查看图鉴'));
     }else if(type==='win'||type==='loss'){
       const won=type==='win';
-      title=won?(level===2?'天光入梦':'守灯成功'):'灯火暂熄';
+      title=won?(level===maps.length-1?'天光入梦':'守灯成功'):'灯火暂熄';
       body=(won?stars(game.stars):'')+
         '<p class="story">'+(won?game.map.ending:game.map.hint)+'</p>'+
         '<div class="result-stats"><div><b>'+game.stats.kills+'</b>击退夜魇</div><div><b>'+game.lives+'</b>剩余灯芯</div><div><b>'+game.stats.earned+'</b>收获灯钱</div></div>'+
         '<p class="center">'+game.map.name+'　'+difficulties[mode].name+'　'+game.wave+' / '+game.waves.length+' 波</p>'+
-        row(button('atlas',icon('back')+'选关'),button('retry',icon('retry')+'重试',won&&level<2?'secondary':'primary'),won&&level<2?button('next','下一关'+icon('right'),'primary'):'');
+        (won?trialNote(game):'')+row(button('atlas',icon('back')+'选关'),button('retry',icon('retry')+'重试',won&&level<maps.length-1?'secondary':'primary'),won&&level<maps.length-1?button('next','下一关'+icon('right'),'primary'):'');
     }
     dialog.innerHTML=(['win','loss'].includes(type)?'':'<button class="round close-dialog" data-do="close" aria-label="返回">'+icon('close')+'</button>')+'<h2>'+title+'</h2>'+body;
+    if(type==='scout')revealLane(Number($('[data-do=lane]').dataset.n));
     dialog.scrollTop=0;dialog.focus({preventScroll:true});
   }
   function closeModal(){
@@ -380,7 +452,13 @@
       case 'journey':case 'atlas':
         if(game&&modal==='confirm')discard(game.level,game.mode);
         show('atlas');return;
-      case 'chapter':level=n;all('.chapter').forEach((b,i)=>b.setAttribute('aria-pressed',i===n));return;
+      case 'chapter':level=n;updateJourney();return;
+      case 'hero':chosenHero=n;updateJourney();return;
+      case 'collection':openModal('collection');return;
+      case 'visit':closeModal();level=n;updateJourney();return;
+      case 'scout':openModal('scout');return;
+      case 'lane':revealLane(n);return;
+      case 'guide':bookTab=3;openModal('book');return;
       case 'mode':mode=n;drawAtlas();return;
       case 'continue':{
         const data=lastRun();
@@ -395,7 +473,7 @@
       case 'load':play(read(slot(level,mode),null));return;
       case 'fresh':case 'retry':play();return;
       case 'next':
-        level=Math.min(2,game.level+1);
+        level=Math.min(maps.length-1,game.level+1);
         if(Game.restore(read(slot(level,mode),null))){show('atlas');openModal('saved');}
         else play();
         return;
@@ -419,6 +497,14 @@
       case 'wave':blankSelection();game.start();break;
       case 'site':choose(n);return;
       case 'skill':selectSkill(n);return;
+      case 'art':case 'device':{
+        blankSelection();
+        const cast=name==='art',timer=cast?game.hero.skill:game.hero.device;
+        if(!(cast?game.unleash():game.mechanism())){
+          notify(!game.wave?'迎敌后可使用':timer>0?'再等 '+Math.ceil(timer)+' 秒':cast&&game.hero.kind===1?'青团身边还没有地面敌人':'等待敌人进入战场');
+        }
+        break;
+      }
       case 'rally':
         ui.rally=ui.chosen;
         $('#panel').hidden=true;
@@ -490,6 +576,8 @@
     const code=e.code;
     if(code==='Space'){e.preventDefault();action('pause');}
     else if(code==='KeyF')action('speed');
+    else if(code==='KeyR')action('art');
+    else if(code==='KeyT'&&devices[level])action('device');
     else if(code==='KeyN'&&game.dispatch)action('wave');
     else if(['KeyQ','KeyW','KeyE'].includes(code))action('skill',['KeyQ','KeyW','KeyE'].indexOf(code));
     else if(/^Digit[1-5]$/.test(code)&&ui.chosen!==null&&ui.rally===null){
@@ -513,6 +601,9 @@
   function frame(now){
     const dt=Math.min(.19,Math.max(0,(now-previous)*.001));
     previous=now;
+    if(modal==='scout'&&!document.hidden&&!prefs.reduced){
+      Paint.route($('.route-map canvas'),maps[level],scoutLane,(now-scoutStart)/1000,false);
+    }
     if(!document.hidden&&!modal){
       if(game){
         if(!game.done){
@@ -531,5 +622,9 @@
     }
     requestAnimationFrame(frame);
   }
-  settingsChanged();show('home');requestAnimationFrame(frame);
+  settingsChanged();
+  const chapterLink=location.hash.match(/^#map-([1-8])$/);
+  if(chapterLink)level=Number(chapterLink[1])-1;
+  show(chapterLink?'atlas':'home');
+  requestAnimationFrame(frame);
 })();

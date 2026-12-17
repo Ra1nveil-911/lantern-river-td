@@ -43,14 +43,38 @@
     ['霜魈',402,45,23,.19,.51,3,1.19,'抗术法和寒气，适合青羽集火。'],
     ['鼓面翁',2350,34,85,.24,.11,20,1.67,'每次擂鼓都让周围的伙伴加速。守住弯道！'],
     ['荷梦婆',3080,35,95,.17,.29,20,1.76,'用莲心召来小纸鸢，有青羽才能从容应对。'],
-    ['食月兽',4350,33,120,.31,.25,20,1.77,'在半血时吞月加速，震慑附近防御塔。留好霜月。']
+    ['食月兽',4350,33,120,.31,.25,20,1.77,'在半血时吞月加速，震慑附近防御塔。留好霜月。'],
+    ['飞镰竹客',143,73,12,.09,.17,1,1.02,'时不时突进一段。用醒狮或竹阵截住。'],
+    ['铜甲蝎',264,47,18,.48,.07,2,1.1,'带一层护盾上场，星灯擅长拆甲。'],
+    ['浮灯鳐',184,82,15,.16,.27,2,1.03,'飞行，护盾破裂后会加速。'],
+    ['火窑偶',340,55,21,.37,.23,3,1.1,'生命不足一半时滚动加速。'],
+    ['星使',275,62,23,.16,.4,2,1.12,'给周围的小妖披上星盾，优先用青羽。'],
+    ['笠隐猿',6630,34,125,.27,.21,20,1.7,'长啸使周围伙伴加速，自己也会跃进。'],
+    ['金蝎王',8100,37,145,.42,.16,20,1.72,'每隔一段时间重新凝结坚甲，沙漏可击碎护盾。'],
+    ['鲛灯后',7380,34,165,.28,.3,20,1.65,'召唤浮灯鳐从空中突袭。'],
+    ['赤焰傩',8820,39,185,.32,.28,20,1.69,'震慑附近的塔，半血后疾行。'],
+    ['无明龙',10280,36,200,.38,.31,20,1.79,'龙鳞护盾会再生，半血加速并召来星使。']
   ].map(([name,hp,speed,gold,armor,resist,loss,scale,about],i)=>({
-    name,hp,speed,gold,armor,resist,loss,scale,about,boss:i>=7,air:i===3
+    name,hp,speed,gold,armor,resist,loss,scale,about,boss:(i>=7&&i<=9)||i>=15,air:i===3||i===12
   }));
+  const heroes=[
+    {name:'小满',icon:'lotus',skillCd:21,animal:'白狐',role:'狐火追击',color:'#ffbe65',range:179,cd:.87,art:'灯雨',ability:'召来六盏狐火，追击最接近出口的敌人。',about:'擅长补漏，以狐火自动追击前方的敌人。'},
+    {name:'青团',icon:'fan',skillCd:21,animal:'熊猫',role:'近身横扫',color:'#84edac',range:116,cd:1.17,art:'震竹',ability:'重击身边地面敌人，震退并定身。',about:'竹杖横扫周身地面敌人，每三击令小妖短暂停步。'},
+    {name:'弦月',icon:'bow',skillCd:24,animal:'玉兔',role:'远弓猎空',color:'#ff9dc3',range:265,cd:.70,art:'满弦',ability:'八秒内射速翻倍，每次额外射向两名敌人。',about:'射程最远，优先射落飞行目标，每四箭触发一次暴击。'},
+    {name:'惊蛰',icon:'thunder',skillCd:25,animal:'青龙',role:'连锁引雷',color:'#75f4ff',range:163,cd:1.19,art:'天雷',ability:'雷击最强的五个敌人并击穿护盾。',about:'召唤雷电在最多四个敌人间跳跃，擅长对付密集敌群。'}
+  ];
+  const devices=[
+    null,null,null,
+    {name:'竹阵',icon:'bamboo',about:'藤蔓缠住全场地面敌人 3 秒，首领短暂停留。',color:'#8fe392',cd:31},
+    {name:'沙漏',icon:'sand',about:'所有敌人沿原路退回，并粉碎护盾。',color:'#ffd26d',cd:32},
+    {name:'潮汐',icon:'tide',about:'洗去全场护盾，使敌人受到的伤害提高 32%，持续 7 秒。',color:'#8af6ff',cd:33},
+    {name:'开炉',icon:'kiln',about:'引燃地面敌人，持续 6 秒，对空中敌人无效。',color:'#ff8961',cd:34},
+    {name:'星盘',icon:'stars',about:'八秒内所有防御塔、醒狮和英雄的攻击速度提高 80%。',color:'#ebadff',cd:34}
+  ];
   const skills=[
     {name:'星落',cd:24,radius:127,color:'#ffae58',about:'向指定区域降下三轮星火，击中地面与空中的敌人。'},
     {name:'霜月',cd:28,radius:165,color:'#87f5ff',about:'冻结区域中的小妖 4.5 秒，首领短暂冻结。'},
-    {name:'小满',cd:0,radius:179,color:'#fae79c',about:'白狐会自动施法。点选小满，再点道路附近，让她飞往新位置。'}
+    {name:'调动',cd:0,about:'点选英雄，再点道路附近，赶往新位置。'}
   ];
   const difficulties=[
     {name:'入梦',hp:.75,gold:55,pace:.92,about:'敌人更弱，多带 55 枚灯钱'},
@@ -88,7 +112,37 @@
       [[1,10,.73,1],[9,1,1,0,2],[2,9,1.6,1,5],[6,7,2.1,0,6],[3,14,1,1,7],[4,5,2.7,0,8]]
     ]
   ];
-  const api={towers,enemies,skills,difficulties,script};
+  // Each chapter introduces one enemy family. The third route opens after the first skirmish.
+  const formations=[
+    [[0,1],[10,2],[10,1,3],[4,5,2],[10,6,3],[10,1,5,2],[6,4,10,3],[2,10,5,3],[15,10,2,4]],
+    [[10,0],[11,1],[3,11,10],[2,5,11],[11,4,3],[10,6,11,1],[3,11,5,2],[6,11,4,10],[11,2,3,6],[16,11,10,5]],
+    [[1,10],[12,0],[3,11,1],[6,4,12],[5,10,11],[3,12,4,1],[2,5,12,11],[12,11,10,6],[6,4,12,3],[17,12,4,11]],
+    [[10,0],[13,1],[2,11,3],[10,6,13],[13,5,4],[12,11,1,3],[13,5,10,6],[6,13,4,3],[12,6,13,11],[13,11,3,10,4],[18,13,6,12,1]],
+    [[10,1],[14,3,0],[11,10,12],[6,5,14],[13,12,1],[14,11,4,3],[10,12,13,6],[6,11,14,5],[13,12,1,4,10],[14,11,6,3,12],[13,14,5,6,12],[19,14,11,12,13]]
+  ];
+  for(const [chapter,rows] of formations.entries()){
+    const index=chapter+3,lanes=[2,2,3,2,3][chapter];
+    const quantity=[12,9,6,9,4,6,4,0,0,0,7,5,6,4,4];
+    script.push(rows.map((row,w)=>row.map((type,k)=>{
+      const lane=(w+k)%lanes;
+      if(enemies[type].boss)return [type,1,1,lane,3.8];
+      const n=Math.max(2,Math.round(quantity[type]*(.73+w*.052+chapter*.032)));
+      return [type,n,Math.round((9.4+w*.42)*100/n)/100,lane,k*1.51];
+    })));
+  }
+  // Seals are optional. Only a victory can grant one, and each seal belongs to a
+  // chapter across all difficulty settings. Trials never change combat strength.
+  const trials=[
+    ['灯','长明','以 20 点灯芯通关',g=>g.lives===20],
+    ['荷','双羽','结算时同时拥有千羽阵和逐日台',g=>[2,3].every(r=>g.plots.some(p=>p.tower?.type===0&&p.tower.rank===r))],
+    ['雪','霜夜','守住天宫，整局不施放霜月',g=>!g.stats.ice],
+    ['竹','疾风','提前迎敌累计获得 90 灯钱',g=>g.stats.early>=90],
+    ['沙','逆流','一次沙漏让至少 8 个敌人倒退',g=>g.stats.rewound>=8],
+    ['潮','碎浪','一次潮汐击碎至少 3 面护盾',g=>g.stats.shattered>=3],
+    ['焰','燎原','一次开炉点燃至少 9 个地面敌人',g=>g.stats.ignited>=9],
+    ['星','万家','结算时五种防御塔齐备',g=>new Set(g.plots.filter(p=>p.tower).map(p=>p.tower.type)).size===5]
+  ].map(([seal,name,about,met])=>({seal,name,about,met}));
+  const api={towers,enemies,skills,difficulties,script,heroes,devices,trials};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   else root.Book=api;
 })(globalThis);
